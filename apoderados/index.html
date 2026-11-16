@@ -29,6 +29,7 @@
     background: var(--cielo);
     color: var(--tinta);
     font: 400 1.0625rem/1.55 "Atkinson Hyperlegible", system-ui, sans-serif;
+    font-size-adjust: from-font;
   }
 
   /* ---------- Escena de papel recortado ---------- */
@@ -77,8 +78,10 @@
     font: inherit;
     color: var(--tinta);
     background: #fbfdff;
-    border: 2px solid #c7d3e3;
+    border: 2px solid #7a869c;
     border-radius: 12px;
+    font-size: max(1rem, 1em);
+    min-height: 48px;
     transition: border-color .15s;
   }
   input::placeholder { color: #98a3b8; }
@@ -130,12 +133,12 @@
   .materiales h3 { margin: 0 0 2px; font: 800 1.1rem/1.3 "Grandstander", cursive; }
   .lista { list-style: none; margin: 10px 0 0; padding: 0; border-top: 2px dotted #c7d3e3; }
   .item { display: flex; align-items: center; gap: 12px; padding: 11px 2px; border-bottom: 2px dotted #c7d3e3; }
-  .item input[type="checkbox"] { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--pasto-hondo); }
-  .item label { flex: 1; cursor: pointer; line-height: 1.3; }
+  .item input[type="checkbox"] { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--pasto-hondo); }
+  .item label { flex: 1; cursor: pointer; line-height: 1.3; padding: 6px 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
   .item .quedan { display: block; font-size: .88rem; color: var(--gris); }
   .item select {
-    font: inherit; font-weight: 700; color: var(--tinta);
-    padding: 6px 8px; border: 2px solid var(--tinta); border-radius: 10px; background: #fff8e1;
+    font: inherit; font-size: max(1rem, 1em); font-weight: 700; color: var(--tinta);
+    min-height: 44px; padding: 6px 8px; border: 2px solid var(--tinta); border-radius: 10px; background: #fff8e1;
   }
   .item select[hidden] { display: none; }
   .item.elegido label { font-weight: 700; }
@@ -230,26 +233,26 @@
 
       <div class="campo">
         <label class="etq" for="nombre_apoderado">Tu nombre</label>
-        <input type="text" id="nombre_apoderado" autocomplete="name" maxlength="120" placeholder="Nombre y apellido">
-        <div class="error" data-for="nombre_apoderado"></div>
+        <input type="text" id="nombre_apoderado" name="nombre_apoderado" autocomplete="name" maxlength="120" required enterkeyhint="next" placeholder="Nombre y apellido">
+        <div class="error" id="err_nombre_apoderado" data-for="nombre_apoderado"></div>
       </div>
 
       <div class="campo">
         <label class="etq" for="nombre_hijo">Nombre de tu hijo o hija</label>
-        <input type="text" id="nombre_hijo" maxlength="120" placeholder="Nombre y apellido">
-        <div class="error" data-for="nombre_hijo"></div>
+        <input type="text" id="nombre_hijo" name="nombre_hijo" autocomplete="off" maxlength="120" required enterkeyhint="next" placeholder="Nombre y apellido">
+        <div class="error" id="err_nombre_hijo" data-for="nombre_hijo"></div>
       </div>
 
       <div class="campo">
         <label class="etq" for="telefono">Teléfono</label>
-        <input type="tel" id="telefono" inputmode="tel" autocomplete="tel" placeholder="+56 9 1234 5678">
-        <div class="error" data-for="telefono"></div>
+        <input type="tel" id="telefono" name="telefono" inputmode="tel" autocomplete="tel" required enterkeyhint="next" placeholder="+56 9 1234 5678">
+        <div class="error" id="err_telefono" data-for="telefono"></div>
       </div>
 
       <div class="campo">
         <label class="etq" for="correo">Correo <span class="opc">(opcional)</span></label>
-        <input type="email" id="correo" inputmode="email" autocomplete="email" maxlength="160" placeholder="nombre@correo.cl">
-        <div class="error" data-for="correo"></div>
+        <input type="email" id="correo" name="correo" inputmode="email" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="160" enterkeyhint="next" placeholder="nombre@correo.cl">
+        <div class="error" id="err_correo" data-for="correo"></div>
       </div>
 
       <fieldset>
@@ -257,7 +260,7 @@
         <p class="ayuda">Marca una o las dos.</p>
         <div class="opciones">
           <label class="opcion">
-            <input type="checkbox" id="aporte_dinero">
+            <input type="checkbox" id="aporte_dinero" name="aporte_dinero" aria-controls="bloque_dinero">
             <span class="ficha">
               <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16" fill="#ffc93c" stroke="#1d2b4f" stroke-width="2.5"/><circle cx="24" cy="24" r="10" fill="none" stroke="#1d2b4f" stroke-width="2" stroke-dasharray="3 3"/><path d="M24 17v14M20.5 20.5c0-2 7-2 7 0.5s-7 2-7 5 7 2.5 7 0.5" stroke="#1d2b4f" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
               Puedo aportar dinero
@@ -265,7 +268,7 @@
             </span>
           </label>
           <label class="opcion">
-            <input type="checkbox" id="aporte_materiales">
+            <input type="checkbox" id="aporte_materiales" name="aporte_materiales" aria-controls="bloque_materiales">
             <span class="ficha">
               <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="10" width="22" height="30" rx="3" fill="#7cbf3a" stroke="#1d2b4f" stroke-width="2.5"/><path d="M34 38 L40 12 L44 13 L38 39 L34 41 Z" fill="#2f80c8" stroke="#1d2b4f" stroke-width="2.5" stroke-linejoin="round"/><path d="M13 18h12M13 24h12" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>
               Puedo aportar materiales
@@ -277,9 +280,9 @@
         <div class="monto" id="bloque_dinero" hidden>
           <label class="etq" for="monto_dinero">¿Cuánto puedes aportar?</label>
           <div class="pesos"><span aria-hidden="true">$</span>
-            <input type="text" id="monto_dinero" inputmode="numeric" autocomplete="off" placeholder="5.000" aria-describedby="monto_ayuda"></div>
+            <input type="text" id="monto_dinero" name="monto_dinero" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="5.000" aria-describedby="monto_ayuda"></div>
           <p class="ayuda" id="monto_ayuda" style="margin-top:6px">En pesos chilenos.</p>
-          <div class="error" data-for="monto_dinero"></div>
+          <div class="error" id="err_monto_dinero" data-for="monto_dinero"></div>
         </div>
 
         <div class="materiales" id="bloque_materiales" hidden>
@@ -341,7 +344,6 @@
   $("monto_dinero").addEventListener("input", () => {
     const n = leerMonto();
     $("monto_dinero").value = n ? n.toLocaleString("es-CL") : "";
-    if (n) marcar("monto_dinero", "");
   });
   $("aporte_materiales").addEventListener("change", syncOpciones);
 
@@ -430,9 +432,36 @@
   }
 
   function marcar(campo, texto) {
-    document.querySelector(`[data-for="${campo}"]`).textContent = texto || "";
-    $(campo).classList.toggle("mal", !!texto);
-    $(campo).setAttribute("aria-invalid", texto ? "true" : "false");
+    const el = $(campo), errId = "err_" + campo;
+    $(errId).textContent = texto || "";
+    el.classList.toggle("mal", !!texto);
+    el.setAttribute("aria-invalid", texto ? "true" : "false");
+    // El mensaje de error se asocia al campo solo mientras se muestra
+    const ids = (el.getAttribute("aria-describedby") || "").split(/\s+/).filter(id => id && id !== errId);
+    if (texto) ids.push(errId);
+    ids.length ? el.setAttribute("aria-describedby", ids.join(" ")) : el.removeAttribute("aria-describedby");
+  }
+
+  // Reglas por campo: se revisan al salir del campo (si se editó) y al enviar
+  const reglas = {
+    nombre_apoderado: () => $("nombre_apoderado").value.trim().length < 3 ? "Escribe tu nombre y apellido." : "",
+    nombre_hijo: () => $("nombre_hijo").value.trim().length < 2 ? "Escribe el nombre de tu hijo o hija." : "",
+    telefono: () => !normalizarTelefono($("telefono").value) ? "Revisa el teléfono. Ejemplo: +56 9 1234 5678." : "",
+    correo: () => {
+      const c = $("correo").value.trim();
+      return c && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c) ? "Revisa el correo o déjalo en blanco." : "";
+    },
+    monto_dinero: () => {
+      if (!$("aporte_dinero").checked) return "";
+      const n = leerMonto();
+      return n < 1 ? "Escribe cuánto puedes aportar, o desmarca la opción de dinero." : n > 10000000 ? "Revisa el monto." : "";
+    },
+  };
+  const editados = new Set();
+  for (const c of Object.keys(reglas)) {
+    $(c).addEventListener("input", () => { editados.add(c); if ($(c).getAttribute("aria-invalid") === "true" && !reglas[c]()) marcar(c, ""); });
+    $(c).addEventListener("blur", () => { if (editados.has(c)) marcar(c, reglas[c]()); });
+    marcar(c, "");
   }
 
   function validar() {
@@ -450,15 +479,7 @@
         ? [...elegidos].map(([id, cantidad]) => cantidad == null ? { id } : { id, cantidad })
         : [],
     };
-    const errores = {
-      nombre_apoderado: datos.p_nombre_apoderado.length < 3 ? "Escribe tu nombre y apellido." : "",
-      nombre_hijo: datos.p_nombre_hijo.length < 2 ? "Escribe el nombre de tu hijo o hija." : "",
-      telefono: !datos.p_telefono ? "Revisa el teléfono. Ejemplo: +56 9 1234 5678." : "",
-      correo: datos.p_correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(datos.p_correo) ? "Revisa el correo o déjalo en blanco." : "",
-      monto_dinero: datos.p_aporte_dinero && !(datos.p_monto_dinero >= 1)
-        ? "Escribe cuánto puedes aportar, o desmarca la opción de dinero."
-        : datos.p_monto_dinero > 10000000 ? "Revisa el monto." : "",
-    };
+    const errores = Object.fromEntries(Object.keys(reglas).map(c => [c, reglas[c]()]));
     let primero = null;
     for (const [c, t] of Object.entries(errores)) { marcar(c, t); if (t && !primero) primero = c; }
     if (primero) { $(primero).focus(); return null; }
@@ -536,6 +557,7 @@
 
     pintarResumen(datos);
     form.reset();
+    editados.clear();
     cargado = false; // la lista se vuelve a pedir si envían otra ficha
     $("lista_materiales").replaceChildren();
     syncOpciones();
