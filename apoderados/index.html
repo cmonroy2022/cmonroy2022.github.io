@@ -183,9 +183,104 @@
   .hojita { position: fixed; top: -30px; width: 16px; height: 22px; border-radius: 0 100% 0 100%; pointer-events: none; z-index: 10;
             animation: caer 2.6s cubic-bezier(.3,.6,.5,1) forwards; }
   @keyframes caer { to { transform: translate(var(--dx), 105vh) rotate(var(--r)); opacity: .9; } }
+
+  /* =========================================================
+     Movimiento (Modern Web Guidance: transform/opacity, @starting-style,
+     View Transitions, y cada efecto adaptado a "reducir movimiento")
+     ========================================================= */
+
+  /* 1. Escena de papel: las capas se arman una vez al cargar */
+  .capa { transform-box: fill-box; }
+  @media (prefers-reduced-motion: no-preference) {
+    .capa {
+      animation: capa-sube .9s cubic-bezier(.2,.8,.2,1) both;
+      animation-delay: calc(var(--i) * 110ms);
+    }
+    .sol { transform-origin: center; animation-name: sol-brota; animation-duration: .7s; }
+    .nubes { animation-name: nubes-llegan; animation-duration: 1.2s; }
+    .copihues { transform-origin: top center; animation-name: copihues-cuelgan; animation-duration: 1s; }
+    .titulo p, .titulo h1 { animation: titulo-cae .6s cubic-bezier(.2,.8,.2,1) both; }
+    .titulo h1 { animation-delay: .1s; }
+    .hoja { animation: hoja-llega .7s .35s cubic-bezier(.2,.8,.2,1) both; }
+  }
+  @keyframes capa-sube { from { translate: 0 70px; opacity: 0; } }
+  @keyframes sol-brota { from { scale: 0; opacity: 0; } 70% { scale: 1.12; } }
+  @keyframes nubes-llegan { from { translate: -60px 0; opacity: 0; } }
+  @keyframes copihues-cuelgan { from { translate: 0 -40px; rotate: -6deg; opacity: 0; } 70% { rotate: 2deg; } }
+  @keyframes titulo-cae { from { translate: 0 -14px; opacity: 0; } }
+  @keyframes hoja-llega { from { translate: 0 28px; opacity: 0; } }
+
+  /* 2. Secciones que aparecen al marcar una opción (y la pantalla de gracias) */
+  .revela {
+    opacity: 1;
+    translate: 0;
+    transition: opacity .3s ease-out, translate .3s ease-out, display .3s;
+    transition-behavior: allow-discrete;
+  }
+  @starting-style { .revela { opacity: 0; translate: 0 -10px; } }
+  .revela[hidden] { display: none; opacity: 0; translate: 0 -10px; }
   @media (prefers-reduced-motion: reduce) {
-    .hojita { display: none; }
-    * { transition: none !important; }
+    .revela, .revela[hidden] { translate: none; }
+    @starting-style { .revela { translate: none; } }
+  }
+  /* La altura acompaña el movimiento donde el navegador sabe animar a "auto" */
+  @supports (interpolate-size: allow-keywords) {
+    :root { interpolate-size: allow-keywords; }
+    .monto.revela, .materiales.revela {
+      block-size: auto;
+      overflow: clip; overflow-clip-margin: 8px;
+      transition: opacity .3s ease-out, translate .3s ease-out, block-size .3s ease-out, display .3s;
+      transition-behavior: allow-discrete;
+    }
+    @starting-style { .monto.revela, .materiales.revela { block-size: 0; } }
+    .monto.revela[hidden], .materiales.revela[hidden] { block-size: 0; }
+    @media (prefers-reduced-motion: reduce) {
+      .monto.revela, .materiales.revela { transition-property: opacity, display; }
+    }
+  }
+
+  /* 3. Mensajes de error y de estado: entran suave, sin sacudidas */
+  .error, .estado {
+    transition: opacity .2s ease-out, translate .2s ease-out;
+  }
+  @starting-style { .error, .estado { opacity: 0; translate: 0 -4px; } }
+  @media (prefers-reduced-motion: reduce) {
+    @starting-style { .error, .estado { translate: none; } }
+  }
+
+  /* 4. Fichas de aporte: un pequeño "sello" al elegir */
+  @media (prefers-reduced-motion: no-preference) {
+    .opcion input:checked + .ficha { animation: sello .35s cubic-bezier(.3,1.6,.5,1); }
+    .opcion input:checked + .ficha svg { animation: icono-salta .45s cubic-bezier(.3,1.6,.5,1); }
+  }
+  @keyframes sello { 40% { scale: 1.06; } }
+  @keyframes icono-salta { 40% { translate: 0 -6px; scale: 1.12; } }
+
+  /* 5. Lista de materiales: los ítems llegan uno tras otro */
+  @media (prefers-reduced-motion: no-preference) {
+    .lista.entrada > .item {
+      --paso: 45ms;
+      animation: item-llega .35s ease-out both;
+      animation-delay: calc(var(--sibling-index, 1) * var(--paso));
+    }
+    @supports (animation-delay: calc(sibling-index() * 0.1s)) {
+      .lista.entrada > .item { animation-delay: calc(sibling-index() * var(--paso)); }
+    }
+  }
+  @keyframes item-llega { from { opacity: 0; translate: 0 8px; } }
+  .item select { transition: opacity .2s ease-out, display .2s; transition-behavior: allow-discrete; }
+  @starting-style { .item select { opacity: 0; } }
+
+  /* 6. View Transitions: material agotado sale de la lista; la hoja cambia a "gracias" */
+  ::view-transition { pointer-events: none; }
+  .lista.vt > .item { view-transition-name: var(--vtn); view-transition-class: mat; }
+  .hoja { view-transition-name: hoja; }
+  ::view-transition-group(.mat) { animation-duration: .4s; animation-timing-function: ease-in-out; }
+  ::view-transition-old(.mat):only-child { animation: mat-sale .35s ease-in both; }
+  @keyframes mat-sale { to { opacity: 0; translate: 40px 0; } }
+  ::view-transition-group(hoja) { animation-duration: .45s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   }
   @media (min-width: 600px) { .hoja { padding: 36px 36px 32px; } }
 </style>
@@ -199,23 +294,25 @@
   </div>
   <!-- Cerros de papel con el volcán Llaima, sol y copihues -->
   <svg viewBox="0 0 720 300" role="img" aria-label="Paisaje de papel recortado: sol, volcán y cerros verdes con copihues">
-    <circle class="papel-sombra" cx="610" cy="78" r="42" fill="#ffc93c"/>
-    <g class="papel-sombra" fill="#ffffff" opacity=".9">
+    <circle class="papel-sombra capa sol" style="--i:4" cx="610" cy="78" r="42" fill="#ffc93c"/>
+    <g class="papel-sombra capa nubes" style="--i:5" fill="#ffffff" opacity=".9">
       <path d="M70 120c0-14 12-24 26-22 6-12 24-14 32-3 14-2 24 8 22 22H70z"/>
       <path d="M440 70c0-10 9-18 19-16 5-9 18-10 24-2 10-1 18 6 16 18h-59z"/>
     </g>
+    <g class="capa" style="--i:0">
     <path class="papel-sombra" d="M250 250 L355 112 L372 104 L388 112 L500 250 Z" fill="#8a9bb8"/>
     <path d="M335 138 L355 112 L372 104 L388 112 L408 138 L392 132 L380 142 L366 130 L352 142 Z" fill="#ffffff"/>
-    <path class="papel-sombra" d="M0 240 C90 175 180 175 280 222 C380 268 470 190 560 196 C640 200 690 225 720 238 V300 H0 Z" fill="#a6d65a"/>
-    <path class="papel-sombra" d="M0 270 C120 228 230 240 330 262 C450 290 560 236 720 258 V300 H0 Z" fill="#7cbf3a"/>
-    <g class="papel-sombra">
+    </g>
+    <path class="papel-sombra capa" style="--i:1" d="M0 240 C90 175 180 175 280 222 C380 268 470 190 560 196 C640 200 690 225 720 238 V300 H0 Z" fill="#a6d65a"/>
+    <path class="papel-sombra capa" style="--i:2" d="M0 270 C120 228 230 240 330 262 C450 290 560 236 720 258 V300 H0 Z" fill="#7cbf3a"/>
+    <g class="papel-sombra capa" style="--i:3">
       <path d="M40 300 V258" stroke="#3f8a2b" stroke-width="4"/>
       <path d="M40 262 c-14 -4 -18 -18 -14 -30 c8 6 14 14 14 30z" fill="#3f8a2b"/>
       <path d="M674 300 V250" stroke="#3f8a2b" stroke-width="4"/>
       <path d="M674 256 c14 -6 20 -20 14 -32 c-8 6 -14 14 -14 32z" fill="#3f8a2b"/>
     </g>
     <!-- copihues colgando -->
-    <g class="papel-sombra">
+    <g class="papel-sombra capa copihues" style="--i:6">
       <path d="M0 8 C40 30 70 30 120 18" stroke="#3f8a2b" stroke-width="4" fill="none"/>
       <path d="M48 26 c-10 6 -14 22 -8 34 l8 -4 8 4 c6 -12 2 -28 -8 -34z" fill="#d7263d"/>
       <path d="M94 25 c-9 5 -12 19 -7 30 l7 -3 7 3 c5 -11 2 -25 -7 -30z" fill="#d7263d"/>
@@ -277,7 +374,7 @@
           </label>
         </div>
 
-        <div class="monto" id="bloque_dinero" hidden>
+        <div class="monto revela" id="bloque_dinero" hidden>
           <label class="etq" for="monto_dinero">¿Cuánto puedes aportar?</label>
           <div class="pesos"><span aria-hidden="true">$</span>
             <input type="text" id="monto_dinero" name="monto_dinero" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="5.000" aria-describedby="monto_ayuda"></div>
@@ -285,7 +382,7 @@
           <div class="error" id="err_monto_dinero" data-for="monto_dinero"></div>
         </div>
 
-        <div class="materiales" id="bloque_materiales" hidden>
+        <div class="materiales revela" id="bloque_materiales" hidden>
           <h3>Materiales para el mural</h3>
           <p class="ayuda">Marca lo que vas a traer. Solo aparece lo que todavía falta.</p>
           <p class="cargando" id="mat_cargando">Cargando la lista…</p>
@@ -300,7 +397,7 @@
       <div id="estado" class="estado" role="status" aria-live="polite"></div>
     </form>
 
-    <div class="gracias" id="gracias" hidden tabindex="-1">
+    <div class="gracias revela" id="gracias" hidden tabindex="-1">
       <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><path d="M32 8c-10 6-14 26-8 40l8-4 8 4c6-14 2-34-8-40z" fill="#d7263d" stroke="#1d2b4f" stroke-width="2.5" stroke-linejoin="round"/><path d="M32 8V2" stroke="#3f8a2b" stroke-width="3" stroke-linecap="round"/></svg>
       <h2>¡Ficha enviada!</h2>
       <p>Gracias, familia. Ya tenemos sus datos.</p>
@@ -350,7 +447,13 @@
   // ---------- Lista de materiales ----------
   const unidadTxt = (m, n) => m.unidad ? `${n} ${m.unidad}` : `${n}`;
 
-  async function cargarMateriales() {
+  // View Transition si el navegador la tiene; si no, el cambio se aplica directo
+  function transicion(actualizar) {
+    if (!document.startViewTransition) { actualizar(); return Promise.resolve(); }
+    return document.startViewTransition(actualizar).finished.catch(() => {});
+  }
+
+  async function cargarMateriales(animarCambios = false) {
     const elegidos = leerElegidos();
     $("mat_cargando").hidden = false;
     $("mat_cargando").textContent = "Cargando la lista…";
@@ -365,7 +468,20 @@
     materiales = data || [];
     cargado = true;
     $("mat_cargando").hidden = true;
-    pintarMateriales(elegidos);
+    const ul = $("lista_materiales");
+    if (animarCambios && ul.children.length) {
+      // Los ítems que siguen se reacomodan y el agotado sale de la lista
+      ul.classList.remove("entrada");
+      ul.classList.add("vt");
+      await transicion(() => pintarMateriales(elegidos));
+      ul.classList.remove("vt");
+    } else {
+      ul.classList.add("entrada");
+      pintarMateriales(elegidos);
+      if (!CSS.supports("animation-delay: calc(sibling-index() * 0.1s)")) {
+        [...ul.children].forEach((el, i) => el.style.setProperty("--sibling-index", i + 1));
+      }
+    }
   }
 
   function pintarMateriales(elegidos = new Map()) {
@@ -381,6 +497,7 @@
     for (const m of materiales) {
       const li = document.createElement("li");
       li.className = "item";
+      li.style.setProperty("--vtn", "mat-" + m.id);
       const cb = document.createElement("input");
       cb.type = "checkbox"; cb.id = "mat_" + m.id; cb.value = m.id;
       const lab = document.createElement("label");
@@ -546,7 +663,7 @@
       const msg = error.message || "";
       if (msg.startsWith("MATERIAL_AGOTADO")) {
         const nombre = msg.split(":").slice(1).join(":").trim();
-        await cargarMateriales();
+        await cargarMateriales(true);
         estado.textContent = `Otra familia acaba de cubrir ${nombre || "un material"}. Actualizamos la lista: revisa tu elección y envía de nuevo.`;
       } else {
         estado.textContent = "No se pudo enviar la ficha. Revisa tu conexión e inténtalo otra vez.";
@@ -561,15 +678,19 @@
     cargado = false; // la lista se vuelve a pedir si envían otra ficha
     $("lista_materiales").replaceChildren();
     syncOpciones();
-    form.hidden = true;
-    $("gracias").hidden = false;
+    await transicion(() => {
+      form.hidden = true;
+      $("gracias").hidden = false;
+    });
     $("gracias").focus();
     hojitas();
   });
 
-  $("otra").addEventListener("click", () => {
-    $("gracias").hidden = true;
-    form.hidden = false;
+  $("otra").addEventListener("click", async () => {
+    await transicion(() => {
+      $("gracias").hidden = true;
+      form.hidden = false;
+    });
     $("nombre_apoderado").focus();
   });
 </script>
