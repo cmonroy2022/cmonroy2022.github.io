@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema inteligente de inventario farmacéutico</title>
+<meta name="description" content="Prototipo de gestión y optimización de inventario para farmacia: control de stock, predicción de demanda, alertas, sugerencias de abastecimiento y panel de seguimiento.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23C41E3A'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --tinta: #1c2026;
+    --carbon: #3a3f47;
+    --gris: #5d6470;
+    --gris-suave: #8b929d;
+    --linea: #dcdfe4;
+    --fondo: #f2f3f5;
+    --papel: #ffffff;
+    --rojo: #c41e3a;
+    --rojo-hondo: #9e1730;
+    --rojo-claro: #fbe8eb;
+    --ambar: #9a6200;
+    --ambar-claro: #fdf1da;
+    --verde: #1d7449;
+    --verde-claro: #e3f3ea;
+    --azul: #2b5c9e;
+    --azul-claro: #e4ecf7;
+    --r: 12px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--fondo); color: var(--tinta);
+    font: 400 15px/1.5 "Schibsted Grotesk", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  h1, h2, h3 { margin: 0; line-height: 1.15; }
+  button, input, select { font: inherit; color: inherit; }
+  a { color: var(--azul); }
+  :focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; border-radius: 4px; }
+  .envoltura { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+  .oculto { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ---------- Barra superior ---------- */
+  .barra { background: var(--papel); border-bottom: 1px solid var(--linea); }
+  .barra .envoltura { display: flex; align-items: center; gap: 16px; min-height: 64px; flex-wrap: wrap; padding-block: 10px; }
+  .marca { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+  .marca svg { width: 30px; height: 30px; flex: none; }
+  .marca small { display: block; font-weight: 400; color: var(--gris); font-size: 13px; }
+  .barra .fecha { margin-left: auto; color: var(--gris); font-size: 14px; }
+  .rol { display: inline-flex; border: 1px solid var(--linea); border-radius: 999px; padding: 3px; background: var(--fondo); }
+  .rol button { border: 0; background: none; padding: 6px 14px; border-radius: 999px; cursor: pointer; font-size: 14px; color: var(--gris); }
+  .rol button[aria-pressed="true"] { background: var(--tinta); color: #fff; font-weight: 600; }
+
+  /* ---------- Resumen del día ---------- */
+  .hoy { padding-block: 40px 28px; }
+  .hoy h1 { font-size: clamp(26px, 3.6vw, 40px); font-weight: 700; letter-spacing: -0.02em; max-width: 30ch; text-wrap: balance; }
+  .hoy h1 b { font-weight: 800; }
+  .hoy h1 .rojo { color: var(--rojo); }
+  .hoy h1 .ambar { color: var(--ambar); }
+  .hoy p { margin: 12px 0 0; color: var(--gris); max-width: 70ch; }
+
+  /* ---------- Flujo de 5 pasos (navegación) ---------- */
+  .flujo { list-style: none; margin: 0; padding: 0 0 4px; display: grid; grid-template-columns: repeat(5, minmax(170px, 1fr)); gap: 0; overflow-x: auto; scrollbar-width: thin; }
+  .flujo li { display: flex; align-items: stretch; }
+  .flujo li + li::before {
+    content: ""; flex: none; width: 22px; align-self: center; height: 14px;
+    background: no-repeat center / 10px 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath d='M2 1l6 6-6 6' fill='none' stroke='%23c41e3a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  .paso {
+    flex: 1; display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: start; text-align: left;
+    padding: 14px 14px 14px 12px; border: 2px solid transparent; border-radius: 16px; background: none; cursor: pointer;
+    transition: background-color .15s, border-color .15s;
+  }
+  .paso:hover { background: rgba(255,255,255,.6); }
+  .paso[aria-current="page"] { background: var(--papel); border-color: var(--tinta); }
+  .num {
+    grid-row: span 2; width: 38px; height: 42px; display: grid; place-items: center;
+    font-weight: 800; font-size: 22px; color: #fff; background: var(--rojo);
+    border-radius: 12px 12px 12px 3px; box-shadow: 0 3px 0 rgba(0,0,0,.12);
+  }
+  .flujo li:nth-child(even) .num { background: var(--carbon); }
+  .paso .t { font-weight: 700; font-size: 15px; line-height: 1.25; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .paso .s { font-size: 13px; color: var(--gris); line-height: 1.3; }
+  .cuenta { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--rojo); color: #fff; }
+  .cuenta.gris { background: var(--linea); color: var(--tinta); }
+
+  /* La única animación automática: el flujo se enciende paso a paso al cargar */
+  @media (prefers-reduced-motion: no-preference) {
+    .flujo.inicio .num { animation: enciende .45s cubic-bezier(.3,1.5,.5,1) both; animation-delay: calc(var(--i) * 140ms + 150ms); }
+    .flujo.inicio li + li::before { animation: flecha .35s ease-out both; animation-delay: calc(var(--i) * 140ms + 80ms); }
+  }
+  @keyframes enciende { from { scale: .4; opacity: 0; } }
+  @keyframes flecha { from { translate: -8px 0; opacity: 0; } }
+
+  /* ---------- Vistas ---------- */
+  main { padding: 32px 0 64px; }
+  .vista { view-transition-name: vista; }
+  ::view-transition-old(vista) { animation: .15s ease-in both salir; }
+  ::view-transition-new(vista) { animation: .22s ease-out both entrar; }
+  @keyframes salir { to { opacity: 0; } }
+  @keyframes entrar { from { opacity: 0; translate: 0 6px; } }
+  @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+
+  .encabezado { display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .encabezado h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+  .encabezado p { margin: 4px 0 0; color: var(--gris); max-width: 68ch; }
+  .acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .hoja { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--r); }
+  .hoja + .hoja, .bloque + .bloque { margin-top: 24px; }
+  .graficos > .hoja { margin-top: 0; }
+  .movs.columnas { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); column-gap: 0; }
+  .movs.columnas li { border-right: 1px solid #eceef1; }
+  td .prod { min-width: 220px; }
+  .hoja > h3, .bloque > h3 { font-size: 17px; font-weight: 700; padding: 16px 18px 0; }
+  .bloque > h3 { padding: 0 0 4px; }
+  .hoja > .bajada { margin: 4px 18px 0; color: var(--gris); font-size: 14px; }
+  .relleno { padding: 18px; }
+
+  /* Botones */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px;
+    border-radius: 10px; border: 1px solid var(--linea); background: var(--papel); cursor: pointer; font-weight: 600; font-size: 14px;
+    text-decoration: none; color: var(--tinta); white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--gris-suave); }
+  .btn.primario { background: var(--rojo); border-color: var(--rojo); color: #fff; }
+  .btn.primario:hover { background: var(--rojo-hondo); }
+  .btn.oscuro { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+  .btn.chico { min-height: 34px; padding: 5px 10px; font-size: 13px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn svg { width: 16px; height: 16px; }
+
+  /* Controles */
+  .campo { display: grid; gap: 5px; }
+  .campo > span { font-weight: 600; font-size: 14px; }
+  .campo small { color: var(--gris); font-size: 13px; }
+  input[type="text"], input[type="search"], input[type="number"], input[type="date"], select {
+    min-height: 40px; padding: 7px 10px; border: 1px solid #b9bfc8; border-radius: 9px; background: #fff; font-size: 15px; width: 100%;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--azul); box-shadow: 0 0 0 3px rgba(43,92,158,.2); }
+  .filtros { display: flex; gap: 10px; flex-wrap: wrap; padding: 14px 18px; border-bottom: 1px solid var(--linea); }
+  .filtros input[type="search"] { flex: 1 1 260px; width: auto; }
+  .filtros select { flex: 0 1 220px; width: auto; }
+
+  /* Tablas */
+  .tabla-env { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 600; color: var(--gris); font-size: 13px; padding: 10px 12px; border-bottom: 1px solid var(--linea); white-space: nowrap; background: #fafbfc; }
+  td { padding: 10px 12px; border-bottom: 1px solid #eceef1; vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  th.n, td.n { text-align: right; }
+  tbody tr.clic { cursor: pointer; }
+  tbody tr.clic:hover td { background: #f7f8fa; }
+  .prod { font-weight: 600; line-height: 1.3; }
+  .prod small { display: block; font-weight: 400; color: var(--gris); font-size: 12.5px; }
+  .vacio { padding: 28px 18px; color: var(--gris); text-align: center; }
+
+  /* Etiquetas de estado */
+  .tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+  .tag.rojo { background: var(--rojo); color: #fff; }
+  .tag.rojo-suave { background: var(--rojo-claro); color: var(--rojo-hondo); }
+  .tag.ambar { background: var(--ambar-claro); color: var(--ambar); }
+  .tag.verde { background: var(--verde-claro); color: var(--verde); }
+  .tag.azul { background: var(--azul-claro); color: var(--azul); }
+  .tag.gris { background: #eceef1; color: var(--carbon); }
+
+  /* Distribución de columnas */
+  .dos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  @media (min-width: 980px) { .dos { grid-template-columns: minmax(0, 1fr) 340px; } .dos.ancha { grid-template-columns: 320px minmax(0, 1fr); } }
+
+  /* Lista de movimientos */
+  .movs { list-style: none; margin: 0; padding: 6px 0; }
+  .movs li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 9px 18px; border-bottom: 1px solid #eceef1; font-size: 14px; }
+  .movs li:last-child { border-bottom: 0; }
+  .movs .q { font-weight: 700; text-align: right; }
+  .movs .q.mas { color: var(--verde); }
+  .movs .q.menos { color: var(--rojo-hondo); }
+  .movs small { color: var(--gris); grid-column: 1 / -1; font-size: 12.5px; }
+
+  /* Análisis */
+  .lista-prod { list-style: none; margin: 0; padding: 6px; max-height: 640px; overflow: auto; }
+  .lista-prod button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; text-align: left; padding: 9px 10px; border-radius: 8px; border: 0; background: none; cursor: pointer; font-size: 14px; }
+  .lista-prod button:hover { background: var(--fondo); }
+  .lista-prod button[aria-current="true"] { background: var(--tinta); color: #fff; }
+  .lista-prod button[aria-current="true"] .tag { background: rgba(255,255,255,.16); color: #fff; }
+  .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0; border-top: 1px solid var(--linea); }
+  .cifras > div { padding: 14px 18px; border-right: 1px solid var(--linea); border-bottom: 1px solid var(--linea); }
+  .cifras dt { font-size: 13px; color: var(--gris); }
+  .cifras dd { margin: 2px 0 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  .cifras dd small { font-size: 13px; font-weight: 500; color: var(--gris); }
+  .grafico { width: 100%; height: auto; display: block; }
+  .grafico text { font: 12px "Schibsted Grotesk", sans-serif; fill: var(--gris); }
+  .leyenda { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--gris); padding: 0 18px 14px; }
+  .leyenda i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
+  .explica { margin: 0; padding: 14px 18px; background: #fafbfc; border-top: 1px solid var(--linea); color: var(--carbon); font-size: 14px; border-radius: 0 0 var(--r) var(--r); }
+
+  /* Alertas */
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .chip { border: 1px solid var(--linea); background: var(--papel); border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 14px; font-weight: 500; }
+  .chip[aria-pressed="true"] { background: var(--tinta); color: #fff; border-color: var(--tinta); }
+  .chip b { font-weight: 700; margin-left: 4px; }
+  .alertas { list-style: none; margin: 0; padding: 0; }
+  .alerta { display: grid; grid-template-columns: 6px 1fr auto; gap: 0 16px; align-items: center; padding: 14px 18px 14px 0; border-bottom: 1px solid #eceef1; }
+  .alerta:last-child { border-bottom: 0; }
+  .alerta::before { content: ""; align-self: stretch; border-radius: 0 4px 4px 0; background: var(--ambar); }
+  .alerta.alta::before { background: var(--rojo); }
+  .alerta h3 { font-size: 15px; font-weight: 700; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .alerta p { margin: 3px 0 0; color: var(--carbon); font-size: 14px; }
+  .alerta .acciones { justify-content: flex-end; }
+  @media (max-width: 640px) { .alerta { grid-template-columns: 6px 1fr; } .alerta .acciones { grid-column: 2; justify-content: flex-start; margin-top: 10px; } }
+
+  /* Revisión */
+  .motivo { font-size: 13px; color: var(--gris); line-height: 1.35; max-width: 46ch; }
+  .cant { width: 96px !important; text-align: right; }
+  .nota-rol { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-radius: 10px; background: var(--azul-claro); color: var(--azul); font-size: 14px; margin-bottom: 18px; }
+  .decision { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  td .decision { min-width: 190px; }
+
+  /* Seguimiento */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); background: var(--papel); border: 1px solid var(--linea); border-radius: var(--r); overflow: hidden; }
+  .kpis > div { padding: 16px 18px; border-right: 1px solid var(--linea); border-bottom: 1px solid var(--linea); margin-right: -1px; margin-bottom: -1px; }
+  .kpis dt { font-size: 13px; color: var(--gris); }
+  .kpis dd { margin: 4px 0 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+  .kpis dd small { display: block; font-size: 13px; font-weight: 500; color: var(--gris); letter-spacing: 0; margin-top: 4px; }
+  .kpis dd.mal { color: var(--rojo); }
+  .pedido { padding: 14px 18px; border-top: 1px solid var(--linea); }
+  .pedido:first-of-type { border-top: 0; }
+  .pedido header { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+  .pedido h4 { margin: 0; font-size: 15px; }
+  .pedido ul { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: var(--carbon); }
+  .graficos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 24px; }
+  @media (min-width: 980px) { .graficos { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+
+  /* Diálogos */
+  dialog { border: 0; border-radius: 16px; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 32px); box-shadow: 0 20px 60px rgba(28,32,38,.3); color: var(--tinta); }
+  dialog.ancho { width: min(860px, calc(100vw - 24px)); }
+  dialog::backdrop { background: rgba(28,32,38,.45); }
+  dialog form, dialog .cuerpo { padding: 22px; display: grid; gap: 14px; }
+  dialog h2 { font-size: 20px; }
+  dialog .pie { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 4px; }
+  dialog .cerrar { position: absolute; top: 12px; right: 12px; border: 0; background: var(--fondo); width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 20px; line-height: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog[open] { animation: abrir .2s ease-out; }
+    @keyframes abrir { from { opacity: 0; translate: 0 10px; } }
+  }
+  .fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 520px) { .fila { grid-template-columns: 1fr; } }
+  .error-form { color: var(--rojo); font-size: 14px; font-weight: 600; margin: 0; }
+  .error-form:empty { display: none; }
+
+  .aviso { position: fixed; left: 50%; bottom: 24px; translate: -50% 0; background: var(--tinta); color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 20; max-width: calc(100vw - 32px); }
+  .aviso:empty { display: none; }
+  @media (prefers-reduced-motion: no-preference) { .aviso:not(:empty) { animation: abrir .2s ease-out; } }
+
+  footer { border-top: 1px solid var(--linea); padding: 22px 0 36px; color: var(--gris); font-size: 13.5px; }
+  footer .envoltura { display: flex; gap: 16px; justify-content: space-between; flex-wrap: wrap; align-items: center; }
+  footer button { background: none; border: 0; color: var(--azul); text-decoration: underline; cursor: pointer; padding: 0; font-size: 13.5px; }
+</style>
+</head>
+<body>
+
+<header class="barra">
+  <div class="envoltura">
+    <div class="marca">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#c41e3a"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff"/></svg>
+      <div>Inventario inteligente<small>Bodega y sala de ventas</small></div>
+    </div>
+    <span class="fecha" id="fecha"></span>
+    <div class="rol" role="group" aria-label="Estás trabajando como">
+      <button type="button" data-rol="auxiliar">Auxiliar de bodega</button>
+      <button type="button" data-rol="supervisor">Supervisor</button>
+    </div>
+  </div>
+</header>
+
+<section class="hoy envoltura" aria-live="polite">
+  <h1 id="titular"></h1>
+  <p id="subtitular"></p>
+</section>
+
+<nav class="envoltura" aria-label="Flujo del sistema">
+  <ol class="flujo inicio" id="flujo">
+    <li><button class="paso" data-vista="registro" style="--i:0"><span class="num" style="--i:0">1</span><span class="t">Registro</span><span class="s">Stock, lotes y movimientos</span></button></li>
+    <li style="--i:1"><button class="paso" data-vista="analisis"><span class="num" style="--i:1">2</span><span class="t">Análisis</span><span class="s">Predicción de demanda</span></button></li>
+    <li style="--i:2"><button class="paso" data-vista="alertas"><span class="num" style="--i:2">3</span><span class="t">Alertas <span class="cuenta" id="c-alertas"></span></span><span class="s">Lo que requiere atención</span></button></li>
+    <li style="--i:3"><button class="paso" data-vista="revision"><span class="num" style="--i:3">4</span><span class="t">Revisión <span class="cuenta" id="c-revision"></span></span><span class="s">Sugerencias para validar</span></button></li>
+    <li style="--i:4"><button class="paso" data-vista="seguimiento"><span class="num" style="--i:4">5</span><span class="t">Seguimiento</span><span class="s">Pedidos e indicadores</span></button></li>
+  </ol>
+</nav>
+
+<main class="envoltura">
+  <div class="vista" id="vista"></div>
+</main>
+
+<footer>
+  <div class="envoltura">
+    <span>Prototipo con datos de ejemplo. Lo que registres queda guardado solo en este navegador.</span>
+    <button type="button" id="reiniciar">Volver a los datos de ejemplo</button>
+  </div>
+</footer>
+
+<!-- Registrar movimiento -->
+<dialog id="dlg-mov">
+  <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
+  <form id="form-mov" novalidate>
+    <h2>Registrar movimiento</h2>
+    <label class="campo"><span>Tipo</span>
+      <select name="tipo" id="mov-tipo">
+        <option value="venta">Venta</option>
+        <option value="ingreso">Ingreso de mercadería</option>
+        <option value="devolucion_cliente">Devolución de cliente</option>
+        <option value="devolucion_proveedor">Devolución a proveedor</option>
+        <option value="merma">Baja por vencimiento o daño</option>
+        <option value="ajuste">Ajuste de inventario</option>
+      </select>
+    </label>
+    <label class="campo"><span>Producto</span><select name="codigo" id="mov-codigo"></select></label>
+    <div class="fila">
+      <label class="campo"><span id="mov-cant-etq">Cantidad</span><input type="number" name="cantidad" id="mov-cant" inputmode="numeric" step="1" required></label>
+      <label class="campo" id="mov-lote-sel-campo"><span>Lote</span><select name="loteId" id="mov-lote-sel"></select></label>
+    </div>
+    <div class="fila" id="mov-lote-nuevo" hidden>
+      <label class="campo"><span>Código de lote</span><input type="text" name="lote" id="mov-lote" autocomplete="off"></label>
+      <label class="campo"><span>Vencimiento</span><input type="date" name="vence" id="mov-vence"></label>
+    </div>
+    <label class="campo"><span>Nota <small>(opcional)</small></span><input type="text" name="nota" maxlength="140" autocomplete="off"></label>
+    <p class="error-form" id="mov-error" role="alert"></p>
+    <div class="pie"><button type="button" class="btn" data-cerrar>Cancelar</button><button class="btn primario" id="mov-ok">Registrar movimiento</button></div>
+  </form>
+</dialog>
+
+<!-- Conteo físico -->
+<dialog id="dlg-conteo">
+  <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
+  <form id="form-conteo" novalidate>
+    <h2>Conteo físico</h2>
+    <p style="margin:0;color:var(--gris)">Cuenta lo que hay en la ubicación. Si no coincide con el sistema, la diferencia pasa a revisión de un supervisor.</p>
+    <label class="campo"><span>Producto</span><select name="codigo" id="conteo-codigo"></select></label>
+    <label class="campo"><span>Unidades contadas</span><input type="number" name="contado" min="0" step="1" inputmode="numeric" required><small id="conteo-sistema"></small></label>
+    <p class="error-form" id="conteo-error" role="alert"></p>
+    <div class="pie"><button type="button" class="btn" data-cerrar>Cancelar</button><button class="btn primario">Registrar conteo</button></div>
+  </form>
+</dialog>
+
+<!-- Importar -->
+<dialog id="dlg-importar">
+  <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
+  <div class="cuerpo">
+    <h2>Importar desde Excel</h2>
+    <p style="margin:0">Sube la planilla que usan hoy. Cada fila es un lote: código, nombre, stock, vencimiento y los datos de reposición. Si la planilla tiene una hoja <b>ventas</b> (código, fecha, cantidad), se usa como historial para la predicción.</p>
+    <p style="margin:0"><button type="button" class="btn chico" id="plantilla">Descargar plantilla</button></p>
+    <label class="campo"><span>Archivo (.xlsx, .xls o .csv)</span><input type="file" id="archivo" accept=".xlsx,.xls,.csv"></label>
+    <div id="import-resultado"></div>
+    <div class="pie"><button type="button" class="btn" data-cerrar>Cerrar</button></div>
+  </div>
+</dialog>
+
+<!-- Recepción de pedido -->
+<dialog id="dlg-recepcion" class="ancho">
+  <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
+  <form id="form-recepcion" novalidate>
+    <h2 id="rec-titulo">Registrar recepción</h2>
+    <p style="margin:0;color:var(--gris)">Confirma lo que llegó. Cada línea entra como un lote nuevo.</p>
+    <div class="tabla-env"><table><thead><tr><th>Producto</th><th class="n">Pedido</th><th class="n">Recibido</th><th>Lote</th><th>Vencimiento</th></tr></thead><tbody id="rec-items"></tbody></table></div>
+    <p class="error-form" id="rec-error" role="alert"></p>
+    <div class="pie"><button type="button" class="btn" data-cerrar>Cancelar</button><button class="btn primario">Registrar recepción</button></div>
+  </form>
+</dialog>
+
+<!-- Ficha de producto -->
+<dialog id="dlg-prod" class="ancho">
+  <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">×</button>
+  <div class="cuerpo" id="prod-cuerpo"></div>
+</dialog>
+
+<div class="aviso" id="aviso" role="status" aria-live="polite"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
