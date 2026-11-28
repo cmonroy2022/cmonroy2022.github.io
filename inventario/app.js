@@ -1,11 +1,11 @@
 import { HOY, iso, deIso, sumarDias, lunes, diasEntre, PROVEEDORES, estadoInicial } from "./datos.js";
 import { analizar, alertas, sugerencias, TIPOS_ALERTA, dias } from "./modelo.js";
+import { lineas, barrasRiel, ecualizador, anillo, barraH, puntos, mosaico, ICONOS, COLORES, colorSolido } from "./graficos.js";
 
 const CLAVE = "inventario-farmacia-v1";
 const XLSX_URL = "https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs";
-const VISTAS = ["registro", "analisis", "alertas", "revision", "seguimiento"];
+const VISTAS = ["panel", "registro", "analisis", "alertas", "revision", "seguimiento"];
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const COLOR = { tinta: "#1c2026", rojo: "#c41e3a", azul: "#2b5c9e", azulClaro: "#dbe6f4", gris: "#8b929d", ambar: "#c98a14", linea: "#eceef1" };
 
 // ---------- Estado ----------
 function cargar() {
@@ -15,7 +15,7 @@ function cargar() {
 let S = cargar();
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(S)); } catch {} };
 let A = [], AL = [], SG = { rep: [], venc: [], ajustes: [] };
-let vista = VISTAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "registro";
+let vista = VISTAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "panel";
 const ui = { texto: "", categoria: "", estado: "", alerta: "todas", analisis: null };
 
 // ---------- Utilidades ----------
@@ -83,7 +83,7 @@ function render() {
   $("#c-alertas").textContent = nAl || ""; $("#c-alertas").hidden = !nAl;
   $("#c-revision").textContent = nRev || ""; $("#c-revision").hidden = !nRev;
   for (const b of document.querySelectorAll(".paso")) b.dataset.vista === vista ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
-  $("#vista").innerHTML = { registro: vRegistro, analisis: vAnalisis, alertas: vAlertas, revision: vRevision, seguimiento: vSeguimiento }[vista]();
+  $("#vista").innerHTML = { panel: vPanel, registro: vRegistro, analisis: vAnalisis, alertas: vAlertas, revision: vRevision, seguimiento: vSeguimiento }[vista]();
   if (vista === "registro") pintarTabla();
   const fl = $("#flujo"), act = $(".paso[aria-current]");
   if (act && fl.scrollWidth > fl.clientWidth) fl.scrollLeft += act.getBoundingClientRect().left - fl.getBoundingClientRect().left - 16;
@@ -229,23 +229,23 @@ function detalleAnalisis(x) {
     : `En las próximas 4 semanas se esperan unas ${u(f.demSemana * 4)} unidades${cambio}. Con ${u(x.util)} en stock${x.pendiente ? ` y ${u(x.pendiente)} en camino` : ""}, alcanza para ${dias(x.cobertura)} y el proveedor tarda ${p.lead} días.
       ${x.sugerido ? ` Por eso se sugiere pedir ${u(x.sugerido)} unidades.` : " No hace falta reponer por ahora."}`;
   return `
-  <section class="hoja">
+  <section class="hoja oscuro">
     <h3>${h(p.nombre)}</h3>
     <p class="bajada">Ventas semanales del último año y proyección de 8 semanas.</p>
-    <div class="relleno" style="padding-bottom:6px">${graficoSerie({ hist, fut: f.futuro, titulo: `Ventas y pronóstico de ${p.nombre}` })}</div>
-    <div class="leyenda"><span><i style="background:${COLOR.tinta}"></i>Ventas reales</span><span><i style="background:${COLOR.azul}"></i>Pronóstico</span><span><i style="background:${COLOR.azulClaro};height:10px"></i>Rango probable (80%)</span></div>
+    <div class="relleno" style="padding-bottom:6px">${lineas({ series: [{ color: "naranja", colorFut: "azul", hist, fut: f.futuro }], area: true, banda: true, titulo: `Ventas y pronóstico de ${p.nombre}` })}</div>
+    <div class="leyenda"><span><i style="background:${colorSolido("naranja")}"></i>Ventas reales</span><span><i style="background:${colorSolido("azul")}"></i>Pronóstico</span><span><i style="background:${colorSolido("azul")};opacity:.3;height:10px"></i>Rango probable (80%)</span></div>
     <dl class="cifras" style="margin:0">
       <div><dt>Próximas 4 semanas</dt><dd>${u(f.demSemana * 4)} <small>unid.</small></dd></div>
       <div><dt>Últimas 4 semanas</dt><dd>${u(f.ultimas4 * 4)} <small>unid.</small></dd></div>
       <div><dt>Stock alcanza para</dt><dd>${dias(x.cobertura)}</dd></div>
       <div><dt>Error del modelo</dt><dd>${f.error == null ? "—" : Math.round(f.error * 100) + "%"} <small>últ. 12 sem.</small></dd></div>
     </dl>
-    <p class="explica">${texto} ${x.sugerido ? `<button class="btn chico oscuro" data-ir="revision" style="margin-left:6px">Revisar sugerencia</button>` : ""}</p>
+    <p class="explica">${texto} ${x.sugerido ? `<button class="btn chico primario" data-ir="revision" style="margin-left:6px">Revisar sugerencia</button>` : ""}</p>
   </section>
-  ${f.sinHistorial ? "" : `<section class="hoja">
+  ${f.sinHistorial ? "" : `<section class="hoja oscuro">
     <h3>Estacionalidad aprendida</h3>
-    <p class="bajada">Venta típica de cada mes respecto a una semana promedio (100 = normal).</p>
-    <div class="relleno">${graficoBarras({ datos: f.estacional.map((v, m) => ({ etq: MESES[m], v: v * 100, resaltar: m === HOY.getMonth() })), titulo: "Estacionalidad mensual", formato: u, H: 190, W: 760 })}</div>
+    <p class="bajada">Venta típica de cada mes respecto a una semana promedio (100 = normal). En naranja, el mes actual.</p>
+    <div class="relleno">${barrasRiel({ datos: f.estacional.map((v, m) => ({ etq: MESES[m], v: v * 100, color: m === HOY.getMonth() ? "naranja" : "azul", resaltar: m === HOY.getMonth() })), titulo: "Estacionalidad mensual", W: 760, H: 200 })}</div>
   </section>`}
   <section class="hoja"><h3>Cómo se calcula</h3>
     <p class="bajada" style="margin-bottom:18px">El modelo separa cuánto se vende normalmente en cada mes (estacionalidad) del nivel y la tendencia de las últimas semanas, y combina ambos para proyectar. El rango probable sale de los errores que el modelo cometió en el último semestre. Con cada venta registrada, la estimación se ajusta sola. La reposición sugerida cubre la demanda esperada durante el tiempo de entrega más una semana, con un margen de seguridad para un 95% de disponibilidad.</p>
@@ -355,146 +355,170 @@ function aprobarReposicion(codigo, cantidad) {
 }
 
 // =====================================================================
-// 5. Seguimiento: pedidos y panel de indicadores
+// Panel de monitoreo (portada) y 5. Seguimiento
 // =====================================================================
-function vSeguimiento() {
-  const valor = A.reduce((s, x) => s + x.stock * x.p.costo, 0);
-  const unidades = A.reduce((s, x) => s + x.stock, 0);
-  const conStock = A.filter(x => x.util > 0).length;
+function indicadores() {
   const hace = (n) => iso(sumarDias(HOY, -n));
-  const mermas = S.movimientos.filter(m => m.tipo === "merma");
   const costo = (m) => m.cantidad * (prod(m.codigo)?.costo || 0);
-  const perdida30 = mermas.filter(m => m.fecha >= hace(30)).reduce((s, m) => s + costo(m), 0);
-  const perdida180 = mermas.filter(m => m.fecha >= hace(180)).reduce((s, m) => s + costo(m), 0);
-  const riesgo = SG.venc.reduce((s, v) => s + v.valor, 0);
+  const mermas = S.movimientos.filter(m => m.tipo === "merma");
   const recibidos = S.pedidos.filter(p => p.estado === "recibido" && p.recibido >= hace(90));
   const aTiempo = recibidos.filter(p => p.recibido <= p.esperado).length;
   let pesoErr = 0, sumErr = 0;
   for (const x of A) if (x.f.error != null) { sumErr += x.f.error * x.f.demSemana; pesoErr += x.f.demSemana; }
-  const precision = pesoErr ? 1 - sumErr / pesoErr : null;
-  const dec = S.decisiones;
+  return {
+    valor: A.reduce((s, x) => s + x.stock * x.p.costo, 0),
+    unidades: A.reduce((s, x) => s + x.stock, 0),
+    conStock: A.filter(x => x.util > 0).length,
+    servicio: A.filter(x => x.cobertura >= x.p.lead).length,
+    perdida30: mermas.filter(m => m.fecha >= hace(30)).reduce((s, m) => s + costo(m), 0),
+    perdida180: mermas.filter(m => m.fecha >= hace(180)).reduce((s, m) => s + costo(m), 0),
+    riesgo: SG.venc.reduce((s, v) => s + v.valor, 0),
+    recibidos: recibidos.length, aTiempo,
+    precision: pesoErr ? 1 - sumErr / pesoErr : null,
+    mermas, costo,
+  };
+}
+const milesPesos = (v) => v >= 1e6 ? "$" + (v / 1e6).toLocaleString("es-CL", { maximumFractionDigits: 1 }) + " M" : v >= 1000 ? "$" + Math.round(v / 1000) + " mil" : pesos(v);
 
-  // Series para gráficos
-  const total = new Map();
-  for (const x of A) for (const p of x.serie.slice(-26)) total.set(p.semana, (total.get(p.semana) || 0) + p.y);
-  const futTot = new Map();
-  for (const x of A) for (const p of x.f.futuro) {
-    const t = futTot.get(p.semana) || { y: 0, v: 0 };
-    t.y += p.y; t.v += ((p.hi - p.y) / 1.28) ** 2; futTot.set(p.semana, t);
+function vPanel() {
+  const I = indicadores(), n = A.length;
+  // Ventas por categoría: las 4 que más se mueven en el año
+  const cats = new Map();
+  for (const x of A) {
+    const c = cats.get(x.p.categoria) || cats.set(x.p.categoria, { hist: new Map(), fut: new Map() }).get(x.p.categoria);
+    for (const p of x.serie.slice(-30)) c.hist.set(p.semana, (c.hist.get(p.semana) || 0) + p.y);
+    for (const p of x.f.futuro) c.fut.set(p.semana, (c.fut.get(p.semana) || 0) + p.y);
   }
-  const hist = [...total].sort().map(([semana, y]) => ({ semana, y }));
-  const fut = [...futTot].sort().map(([semana, t]) => ({ semana, y: t.y, lo: Math.max(0, t.y - 1.28 * Math.sqrt(t.v)), hi: t.y + 1.28 * Math.sqrt(t.v) }));
-  const meses = Array.from({ length: 6 }, (_, i) => { const d = new Date(HOY.getFullYear(), HOY.getMonth() - 5 + i, 1); return { k: iso(d).slice(0, 7), etq: MESES[d.getMonth()], v: 0, resaltar: i === 5 }; });
-  for (const m of mermas) { const b = meses.find(x => x.k === m.fecha.slice(0, 7)); if (b) b.v += costo(m); }
-  const porTipo = Object.keys(TIPOS_ALERTA).map(t => ({ etq: TIPOS_ALERTA[t], v: AL.filter(a => a.tipo === t).length })).filter(x => x.v);
+  const dispersion = (m) => { const v = [...m.values()], med = v.reduce((a, b) => a + b, 0) / v.length; return Math.sqrt(v.reduce((s, y) => s + (y - med) ** 2, 0) / v.length); };
+  const top = [...cats].filter(([, c]) => c.hist.size).sort((a, b) => dispersion(b[1].hist) - dispersion(a[1].hist)).slice(0, 4);
+  const series = top.map(([nombre, c], i) => ({ nombre, color: COLORES[i],
+    hist: [...c.hist].sort().map(([semana, y]) => ({ semana, y })), fut: [...c.fut].sort().map(([semana, y]) => ({ semana, y })) }));
 
+  // Pérdidas por vencimiento, 6 meses
+  const meses = Array.from({ length: 6 }, (_, i) => { const d = new Date(HOY.getFullYear(), HOY.getMonth() - 5 + i, 1); return { k: iso(d).slice(0, 7), etq: MESES[d.getMonth()], v: 0 }; });
+  for (const m of I.mermas) { const b = meses.find(x => x.k === m.fecha.slice(0, 7)); if (b) b.v += I.costo(m); }
+
+  // Valor del stock por categoría y cobertura promedio
+  const porCat = new Map();
+  for (const x of A) {
+    const c = porCat.get(x.p.categoria) || porCat.set(x.p.categoria, { valor: 0, util: 0, dem: 0 }).get(x.p.categoria);
+    c.valor += x.stock * x.p.costo; c.util += x.util; c.dem += x.demDia;
+  }
+  const catValor = [...porCat].sort((a, b) => b[1].valor - a[1].valor);
+  const ecu = catValor.slice(0, 7).map(([nombre, c]) => {
+    const d = c.dem > 0.02 ? c.util / c.dem : 99;
+    return { etq: nombre.slice(0, 5) + (nombre.length > 5 ? "." : ""), titulo: nombre, v: Math.min(d, 60), max: 60, valor: d >= 99 ? "—" : Math.round(d) + " d", color: d < 10 ? "rosa" : "rosa" };
+  });
+  const cuenta = {};
+  for (const a of AL) cuenta[a.tipo] = (cuenta[a.tipo] || 0) + 1;
+  const tipos = Object.keys(TIPOS_ALERTA);
+  const nRev = SG.rep.length + SG.venc.length + SG.ajustes.length;
+  const enCamino = S.pedidos.filter(p => p.estado === "enviado").length;
+  const porVencer = A.reduce((s, x) => s + x.riesgo.length + x.vencidos.length, 0);
+
+  return `
+  <div class="encabezado"><div><h2>Panel de monitoreo</h2><p>Indicadores, tendencias y alertas del inventario en una sola vista. Toca un indicador para ir al detalle.</p></div>
+    <div class="acciones"><button class="btn" data-vista="registro">Ver inventario</button><button class="btn primario" data-vista="alertas">Ver alertas (${AL.length})</button></div></div>
+  <div class="tablero"><div class="rejilla">
+
+    <section class="hoja c7">
+      <div class="titulo-panel"><h3>Ventas semanales por categoría</h3><p>Últimos 7 meses y proyección de 8 semanas (línea punteada)</p></div>
+      <div class="relleno">${lineas({ series, titulo: "Ventas semanales por categoría", H: 260 })}</div>
+      <div class="leyenda" style="justify-content:center">${series.map(s => `<span><i style="background:${colorSolido(s.color)};height:8px;width:8px;border-radius:50%"></i>${h(s.nombre)}</span>`).join("")}</div>
+    </section>
+
+    <div class="c5" style="display:grid;gap:18px;align-content:start">
+      <section class="hoja lado">
+        <div><span class="acento">Pérdidas por vencimiento</span><p>${pesos(I.perdida30)} en 30 días y ${pesos(I.perdida180)} en 6 meses. Hoy hay ${pesos(I.riesgo)} en riesgo.</p></div>
+        ${barrasRiel({ datos: meses, titulo: "Pérdidas por mes", formato: milesPesos, W: 300, H: 190 })}
+      </section>
+      <div style="padding:0 4px">
+        ${barraH({ etq: "Entregas de proveedores a tiempo", valor: I.recibidos ? I.aTiempo / I.recibidos : 0, texto: I.recibidos ? Math.round(I.aTiempo / I.recibidos * 100) + "%" : "—", color: "naranja" })}
+        ${barraH({ etq: "Productos con stock para el tiempo de entrega", valor: I.servicio / n, texto: Math.round(I.servicio / n * 100) + "%", color: "verde" })}
+      </div>
+    </div>
+
+    <section class="hoja c4 heroe">
+      <div><h3>Inventario</h3><div class="sub">Valor a costo de lo que hay en bodega</div></div>
+      <div class="heroe-fila">
+        <span class="medalla">${ICONOS.caja}</span>
+        <div><div class="grande">${milesPesos(I.valor)}</div>
+          <div class="pildoras"><span class="pildora">${u(I.conStock)}/${u(n)}<small>con stock</small></span><span class="pildora">${u(I.unidades)}<small>unid.</small></span></div></div>
+      </div>
+      ${barraH({ etq: "Disponibilidad de productos", valor: I.conStock / n, texto: Math.round(I.conStock / n * 100) + "%", color: "rosa" })}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end">
+        ${barrasRiel({ datos: catValor.slice(0, 6).map(([nombre, c], i) => ({ etq: "", v: c.valor, color: COLORES[i % 4] })), titulo: "Valor por categoría", formato: () => "", W: 200, H: 150 })}
+        <div><span class="acento" style="color:#ff5c93!important">Por categoría</span><p style="margin:6px 0 0;font-size:13px;color:#cdd2df">${catValor.slice(0, 3).map(([nombre, c]) => `${h(nombre)}: ${milesPesos(c.valor)}`).join("<br>")}</p></div>
+      </div>
+    </section>
+
+    <section class="hoja c4"><div class="anillos">
+      ${anillo({ valor: I.conStock / n, color: "rosa", texto: Math.round(I.conStock / n * 100) + "%", etq: "Disponibilidad", detalle: `${n - I.conStock} sin stock` })}
+      ${anillo({ valor: I.recibidos ? I.aTiempo / I.recibidos : 0, color: "naranja", texto: I.recibidos ? Math.round(I.aTiempo / I.recibidos * 100) + "%" : "—", etq: "Entregas a tiempo", detalle: `${I.aTiempo} de ${I.recibidos}` })}
+      ${anillo({ valor: I.precision ?? 0, color: "verde", texto: I.precision == null ? "—" : Math.round(I.precision * 100) + "%", etq: "Precisión predicción", detalle: "últimas 12 semanas" })}
+      ${anillo({ valor: I.servicio / n, color: "azul", texto: Math.round(I.servicio / n * 100) + "%", etq: "Nivel de servicio", detalle: "cubren la entrega" })}
+    </div></section>
+
+    <section class="hoja c4" style="padding:18px">
+      <span class="acento">Cobertura por categoría</span>
+      <p style="margin:6px 0 10px;font-size:13px;color:#cdd2df">Días que alcanza el stock con la demanda estimada. La manija más baja es la categoría más cerca de quebrar.</p>
+      <div style="text-align:right;font-size:12px;color:#9aa1b5;margin-bottom:4px"><b style="color:#ffb52e">60 días</b> tope de escala</div>
+      ${ecualizador({ datos: ecu, titulo: "Cobertura en días por categoría" })}
+    </section>
+
+    <section class="hoja c12" style="padding:14px 20px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));column-gap:40px">
+        ${tipos.map((t, i) => puntos({ etq: TIPOS_ALERTA[t], n: cuenta[t] || 0, color: COLORES[i % 4], texto: String(cuenta[t] || 0) })).join("")}
+      </div>
+    </section>
+
+    <div class="c12 mosaicos cuatro">
+      <button class="mosaico-btn" data-vista="revision">${mosaico({ icono: "calendario", color: "rosa", valor: u(porVencer), etq: "Lotes por vencer o vencidos" })}</button>
+      <button class="mosaico-btn" data-vista="seguimiento">${mosaico({ icono: "reloj", color: "naranja", valor: u(enCamino), etq: "Pedidos en camino" })}</button>
+      <button class="mosaico-btn" data-vista="revision">${mosaico({ icono: "estrella", color: "verde", valor: u(nRev), etq: "Sugerencias por revisar" })}</button>
+      <button class="mosaico-btn" data-vista="analisis">${mosaico({ icono: "barras", color: "azul", valor: u(Math.max(...A.map(x => x.f.semanas))), etq: "Semanas analizadas" })}</button>
+    </div>
+  </div></div>`;
+}
+
+function vSeguimiento() {
+  const I = indicadores();
+  const dec = S.decisiones;
   const borradores = S.pedidos.filter(p => p.estado === "borrador" && p.items.length);
   const enviados = S.pedidos.filter(p => p.estado === "enviado");
   const ultimos = S.pedidos.filter(p => p.estado === "recibido").sort((a, b) => b.recibido.localeCompare(a.recibido)).slice(0, 4);
   const totalPedido = (p) => p.items.reduce((s, i) => s + i.cantidad * (prod(i.codigo)?.costo || 0), 0);
   const items = (p) => `<ul>${p.items.map(i => `<li>${h(prod(i.codigo)?.nombre || i.codigo)}: <b>${u(i.cantidad)}</b></li>`).join("")}</ul>`;
-
+  const resueltas = dec.filter(d => d.tipo === "reposicion" || d.tipo === "vencimiento" || d.tipo === "ajuste");
+  const aprobadas = resueltas.filter(d => d.resultado !== "pospuesta" && d.resultado !== "rechazado").length;
   return `
-  <div class="encabezado"><div><h2>Ejecución y seguimiento</h2><p>Pedidos aprobados, recepción de mercadería e indicadores de la gestión del inventario.</p></div></div>
-  <dl class="kpis">
-    <div><dt>Productos con stock</dt><dd class="${conStock < A.length ? "mal" : ""}">${u(conStock)} de ${u(A.length)}<small>${u(A.length - conStock)} en quiebre</small></dd></div>
-    <div><dt>Valor del inventario</dt><dd>${pesos(valor)}<small>a costo, ${u(unidades)} unidades</small></dd></div>
-    <div><dt>Pérdida por vencimiento, 30 días</dt><dd>${pesos(perdida30)}<small>${pesos(perdida180)} en 6 meses</small></dd></div>
-    <div><dt>En riesgo de vencer</dt><dd class="${riesgo ? "mal" : ""}">${pesos(riesgo)}<small>próximos 90 días</small></dd></div>
-    <div><dt>Entregas a tiempo</dt><dd>${recibidos.length ? Math.round(aTiempo / recibidos.length * 100) + "%" : "—"}<small>${u(aTiempo)} de ${u(recibidos.length)} pedidos, 90 días</small></dd></div>
-    <div><dt>Precisión de la predicción</dt><dd>${precision == null ? "—" : Math.round(precision * 100) + "%"}<small>últimas 12 semanas</small></dd></div>
-  </dl>
-
-  <div class="graficos">
-    <section class="hoja"><h3>Pedidos</h3>
+  <div class="encabezado"><div><h2>Ejecución y seguimiento</h2><p>Pedidos aprobados, recepción de mercadería y registro de cada decisión.</p></div></div>
+  <div class="tablero"><div class="rejilla">
+    <section class="hoja c7"><h3>Pedidos</h3>
       ${borradores.length || enviados.length ? "" : `<p class="vacio">No hay pedidos abiertos. Los que apruebes en Revisión aparecen aquí.</p>`}
       ${borradores.map(p => `<div class="pedido"><header><h4>${h(proveedor(p.proveedor))} <span class="tag gris">Borrador</span></h4>
         <div class="acciones"><button class="btn chico" data-pedido="descartar" data-id="${p.id}">Descartar</button><button class="btn chico primario" data-pedido="enviar" data-id="${p.id}">Enviar pedido</button></div></header>
-        ${items(p)}<p style="margin:6px 0 0;color:var(--gris);font-size:13px">Total estimado ${pesos(totalPedido(p))}</p></div>`).join("")}
+        ${items(p)}<p style="margin:6px 0 0;font-size:13px">Total estimado ${pesos(totalPedido(p))}</p></div>`).join("")}
       ${enviados.map(p => `<div class="pedido"><header><h4>${h(proveedor(p.proveedor))} <span class="tag azul">En camino</span></h4>
         <div class="acciones"><button class="btn chico oscuro" data-pedido="recibir" data-id="${p.id}">Registrar recepción</button></div></header>
-        ${items(p)}<p style="margin:6px 0 0;color:var(--gris);font-size:13px">Enviado el ${fecha(p.enviado)}, llega cerca del ${fecha(p.esperado)}${p.esperado < iso(HOY) ? `, <b style="color:var(--rojo)">atrasado</b>` : ""}.</p></div>`).join("")}
+        ${items(p)}<p style="margin:6px 0 0;font-size:13px">Enviado el ${fecha(p.enviado)}, llega cerca del ${fecha(p.esperado)}${p.esperado < iso(HOY) ? `, <b style="color:#ff5c93">atrasado</b>` : ""}.</p></div>`).join("")}
       ${ultimos.length ? `<div class="pedido"><h4 style="margin-bottom:6px">Recibidos recientemente</h4>${ultimos.map(p => {
         const atraso = diasEntre(deIso(p.esperado), deIso(p.recibido));
         return `<div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:4px 0"><span>${h(proveedor(p.proveedor))}, ${fecha(p.recibido)}</span>${atraso > 0 ? `<span class="tag ambar">${pl(atraso, "día", "días")} de atraso</span>` : `<span class="tag verde">A tiempo</span>`}</div>`;
       }).join("")}</div>` : ""}
     </section>
-    <section class="hoja"><h3>Historial de decisiones</h3>
-      <ul class="movs">${[...dec].reverse().slice(0, 10).map(d => `<li><span>${h(prod(d.codigo)?.nombre || d.codigo)}</span><span class="tag ${d.resultado === "pospuesta" || d.resultado === "rechazado" ? "gris" : "verde"}">${h(d.resultado)}</span><small>${h(d.detalle)}. ${ROL[d.rol]}, ${new Date(d.cuando).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></li>`).join("")
-        || `<li class="vacio">Todavía no hay decisiones. Se registran al aprobar o posponer en Revisión.</li>`}</ul>
-    </section>
-  </div>
-
-  <div class="graficos">
-    <section class="hoja"><h3>Ventas semanales de la farmacia</h3><p class="bajada">Unidades de todos los productos: últimos 6 meses y proyección de 8 semanas.</p>
-      <div class="relleno">${graficoSerie({ hist, fut, titulo: "Ventas totales y pronóstico" })}</div>
-      <div class="leyenda"><span><i style="background:${COLOR.tinta}"></i>Ventas reales</span><span><i style="background:${COLOR.azul}"></i>Pronóstico</span></div>
-    </section>
-    <div>
-      <section class="hoja"><h3>Pérdidas por vencimiento</h3><p class="bajada">Valor a costo dado de baja cada mes.</p>
-        <div class="relleno">${graficoBarras({ datos: meses, formato: (v) => v >= 1000 ? "$" + Math.round(v / 1000) + " mil" : pesos(v), titulo: "Pérdidas por mes", color: COLOR.rojo })}</div></section>
-      <section class="hoja"><h3>Alertas activas</h3>
-        <div class="relleno">${porTipo.length ? graficoBarrasH(porTipo) : `<p class="vacio">Sin alertas.</p>`}</div></section>
+    <div class="c5" style="display:grid;gap:18px;align-content:start">
+      <div class="hoja" style="padding:18px">
+        ${barraH({ etq: "Entregas a tiempo, 90 días", valor: I.recibidos ? I.aTiempo / I.recibidos : 0, texto: `${I.aTiempo} de ${I.recibidos}`, color: "naranja" })}
+        ${barraH({ etq: "Sugerencias aprobadas", valor: resueltas.length ? aprobadas / resueltas.length : 0, texto: `${aprobadas} de ${resueltas.length}`, color: "verde" })}
+        ${barraH({ etq: "Pedidos abiertos recibidos", valor: (I.recibidos + enviados.length) ? I.recibidos / (I.recibidos + enviados.length) : 0, texto: `${enviados.length} en camino`, color: "azul" })}
+      </div>
+      <section class="hoja"><h3>Historial de decisiones</h3>
+        <ul class="movs">${[...dec].reverse().slice(0, 10).map(d => `<li><span>${h(prod(d.codigo)?.nombre || d.detalle)}</span><span class="tag ${d.resultado === "pospuesta" || d.resultado === "rechazado" ? "gris" : "verde"}">${h(d.resultado)}</span><small>${h(d.detalle)}. ${ROL[d.rol]}, ${new Date(d.cuando).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></li>`).join("")
+          || `<li class="vacio">Todavía no hay decisiones. Se registran al aprobar o posponer en Revisión.</li>`}</ul>
+      </section>
     </div>
-  </div>`;
-}
-
-// ---------- Gráficos SVG ----------
-function escala(max) {
-  if (max <= 0) return { max: 4, paso: 1 };
-  const bruto = max / 4, p = 10 ** Math.floor(Math.log10(bruto)), m = bruto / p;
-  const paso = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
-  return { max: Math.ceil(max / paso) * paso, paso };
-}
-const r1 = (v) => Math.round(v * 10) / 10;
-function graficoSerie({ hist, fut, titulo, W = 760, H = 270 }) {
-  const m = { l: 48, r: 14, t: 16, b: 30 };
-  const fechas = [...hist, ...fut].map(p => deIso(p.semana));
-  const x0 = +fechas[0], x1 = +fechas.at(-1);
-  const X = (d) => r1(m.l + ((+d - x0) / (x1 - x0 || 1)) * (W - m.l - m.r));
-  const { max, paso } = escala(Math.max(1, ...hist.map(p => p.y), ...fut.map(p => p.hi)) * 1.04);
-  const Y = (v) => r1(H - m.b - (v / max) * (H - m.t - m.b));
-  let s = `<svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="${h(titulo)}">`;
-  for (let v = 0; v <= max + 1e-9; v += paso) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${COLOR.linea}"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${u(v)}</text>`;
-  let mesPrev = -1; const marcas = [];
-  for (const d of fechas) { const c = sumarDias(d, 3); if (c.getMonth() !== mesPrev) { mesPrev = c.getMonth(); marcas.push(c); } }
-  const cada = marcas.length > 10 ? 2 : 1;
-  let xPrev = -99;
-  marcas.forEach((d, i) => { if (i % cada || X(d) - xPrev < 34 || X(d) > W - m.r) return; xPrev = X(d); s += `<text x="${X(d)}" y="${H - 9}" text-anchor="middle">${MESES[d.getMonth()]}${d.getMonth() === 0 ? " " + String(d.getFullYear()).slice(2) : ""}</text>`; });
-  if (fut.length) {
-    const banda = fut.map(p => `${X(deIso(p.semana))},${Y(p.hi)}`).concat([...fut].reverse().map(p => `${X(deIso(p.semana))},${Y(p.lo)}`));
-    s += `<polygon points="${banda.join(" ")}" fill="${COLOR.azulClaro}" opacity=".85"/>`;
-    const xh = X(deIso(fut[0].semana));
-    s += `<line x1="${xh}" x2="${xh}" y1="${m.t}" y2="${H - m.b}" stroke="${COLOR.gris}" stroke-dasharray="3 4"/><text x="${xh + 6}" y="${m.t + 10}">Hoy</text>`;
-    const ini = hist.length ? [hist.at(-1)] : [];
-    s += `<polyline points="${ini.concat(fut).map(p => `${X(deIso(p.semana))},${Y(p.y)}`).join(" ")}" fill="none" stroke="${COLOR.azul}" stroke-width="2.5" stroke-dasharray="6 5" stroke-linejoin="round"/>`;
-  }
-  s += `<polyline points="${hist.map(p => `${X(deIso(p.semana))},${Y(p.y)}`).join(" ")}" fill="none" stroke="${COLOR.tinta}" stroke-width="2" stroke-linejoin="round"/>`;
-  return s + "</svg>";
-}
-function graficoBarras({ datos, titulo, formato = u, color = COLOR.carbon || "#3a3f47", W = 420, H = 210 }) {
-  const m = { l: 8, r: 8, t: 22, b: 26 };
-  const max = Math.max(1, ...datos.map(d => d.v));
-  const ancho = (W - m.l - m.r) / datos.length;
-  let s = `<svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="${h(titulo)}">`;
-  s += `<line x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}" stroke="${COLOR.linea}"/>`;
-  datos.forEach((d, i) => {
-    const bh = r1((d.v / max) * (H - m.t - m.b)), x = r1(m.l + i * ancho + ancho * 0.18), w = r1(ancho * 0.64);
-    s += `<rect x="${x}" y="${r1(H - m.b - bh)}" width="${w}" height="${bh}" rx="3" fill="${d.resaltar ? COLOR.rojo : color}" opacity="${d.resaltar ? 1 : 0.8}"/>`;
-    s += `<text x="${r1(x + w / 2)}" y="${r1(H - m.b - bh - 6)}" text-anchor="middle" style="font-size:11px">${formato(d.v)}</text>`;
-    s += `<text x="${r1(x + w / 2)}" y="${H - 8}" text-anchor="middle">${h(d.etq)}</text>`;
-  });
-  return s + "</svg>";
-}
-function graficoBarrasH(datos) {
-  const W = 420, fila = 30, H = datos.length * fila + 4, l = 150;
-  const max = Math.max(1, ...datos.map(d => d.v));
-  let s = `<svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="Alertas activas por tipo">`;
-  datos.forEach((d, i) => {
-    const y = i * fila + 4, w = r1((d.v / max) * (W - l - 40));
-    s += `<text x="${l - 10}" y="${y + 17}" text-anchor="end">${h(d.etq)}</text><rect x="${l}" y="${y + 4}" width="${w}" height="18" rx="3" fill="${COLOR.ambar}"/><text x="${l + w + 6}" y="${y + 17}" style="font-weight:600;fill:#1c2026">${d.v}</text>`;
-  });
-  return s + "</svg>";
+  </div></div>`;
 }
 
 // ---------- Ficha de producto ----------
@@ -512,7 +536,7 @@ function abrirProducto(codigo) {
       <div><dt>Alcanza para</dt><dd>${dias(x.cobertura)}</dd></div>
       <div><dt>Demanda estimada</dt><dd>${u(x.f.demSemana)} <small>por semana</small></dd></div>
     </dl>
-    ${graficoSerie({ hist: x.serie.slice(-26), fut: x.f.futuro, titulo: `Ventas y pronóstico de ${p.nombre}`, H: 220 })}
+    <div class="oscuro" style="padding:8px 10px">${lineas({ series: [{ color: "naranja", colorFut: "azul", hist: x.serie.slice(-26), fut: x.f.futuro }], area: true, banda: true, titulo: `Ventas y pronóstico de ${p.nombre}`, H: 220 })}</div>
     <div class="tabla-env"><table><thead><tr><th>Lote</th><th>Vence</th><th class="n">Unidades</th><th>Estado</th></tr></thead><tbody>
       ${x.lotes.map(l => { const d = diasEntre(HOY, deIso(l.vence)); return `<tr><td>${h(l.lote)}</td><td>${fechaLarga(l.vence)}</td><td class="n">${u(l.cantidad)}</td>
         <td>${d < 0 ? `<span class="tag rojo-suave">Vencido</span>` : d <= 90 ? `<span class="tag ambar">Vence en ${d} días</span>` : `<span class="tag verde">Vigente</span>`}${l.decision === "priorizar" ? ` <span class="tag azul">Venta priorizada</span>` : ""}</td></tr>`; }).join("")
